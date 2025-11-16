@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Tareas Compartida</title>
+    <style>
+        /* Los estilos son los mismos de antes */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding-top: 40px;
+        }
+
+        .container {
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #4a4a4a;
+            margin-bottom: 1.5rem;
+        }
+
+        #task-form {
+            display: flex;
+            margin-bottom: 1.5rem;
+        }
+
+        #task-input {
+            flex-grow: 1;
+            padding: 0.75rem;
+            border: 2px solid #ddd;
+            border-radius: 5px 0 0 5px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        #task-input:focus {
+            border-color: #6a5acd;
+        }
+
+        #add-button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background-color: #6a5acd;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 0 5px 5px 0;
+            transition: background-color 0.2s;
+        }
+
+        #add-button:hover {
+            background-color: #5a4acd;
+        }
+
+        #task-list {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        #task-list li {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem;
+            background-color: #f9f9f9;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        #task-list li:hover {
+            background-color: #f0f0f0;
+        }
+
+        #task-list li:last-child {
+            border-bottom: none;
+        }
+
+        #task-list li.completed {
+            text-decoration: line-through;
+            color: #aaa;
+        }
+
+        #task-list li::before {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #ccc;
+            border-radius: 3px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        #task-list li.completed::before {
+            content: '✔';
+            background-color: #6a5acd;
+            color: white;
+            border-color: #6a5acd;
+            text-align: center;
+            line-height: 18px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Lista de Tareas Compartida</h1>
+        
+        <form id="task-form">
+            <input type="text" id="task-input" placeholder="Añadir una nueva tarea..." required>
+            <button type="submit" id="add-button">Añadir</button>
+        </form>
+
+        <ul id="task-list">
+            <!-- Las tareas se cargarán aquí desde Firebase -->
+        </ul>
+    </div>
+
+    <!-- 1. AÑADIR LOS SCRIPTS DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <script>
+        // 2. PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE
+        
+        const firebaseConfig = {
+           apiKey: "AIzaSyA5_ugV8SYQRlh8WaRC4i6zxaaFomF6Hwk",
+  authDomain: "mi-lista-compartida.firebaseapp.com",
+  projectId: "mi-lista-compartida",
+  storageBucket: "mi-lista-compartida.firebasestorage.app",
+  messagingSenderId: "463274679336",
+  appId: "1:463274679336:web:e0129dff716a85d397e91d",
+  measurementId: "G-7MBZ2M4W7J"
+        };
+
+        // 3. INICIALIZAR FIREBASE
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // --- REFERENCIAS A LOS ELEMENTOS DEL DOM ---
+        const taskForm = document.getElementById('task-form');
+        const taskInput = document.getElementById('task-input');
+        const taskList = document.getElementById('task-list');
+
+        // --- FUNCIONES ---
+
+        // Añadir una tarea al DOM
+        const renderTask = (taskId, taskText, isCompleted) => {
+            const li = document.createElement('li');
+            li.setAttribute('data-id', taskId);
+            li.textContent = taskText;
+            
+            if (isCompleted) {
+                li.classList.add('completed');
+            }
+
+            // Evento para tachar/destachar
+            li.addEventListener('click', () => {
+                const newStatus = !li.classList.contains('completed');
+                database.ref('tasks/' + taskId).update({ completed: newStatus });
+            });
+
+            taskList.appendChild(li);
+        };
+
+        // Cargar tareas desde Firebase en tiempo real
+        const loadTasks = () => {
+            const tasksRef = database.ref('tasks');
+            tasksRef.on('value', (snapshot) => {
+                taskList.innerHTML = ''; // Limpiar la lista actual
+                snapshot.forEach((childSnapshot) => {
+                    const taskData = childSnapshot.val();
+                    renderTask(childSnapshot.key, taskData.text, taskData.completed);
+                });
+            });
+        };
+
+        // --- EVENTOS ---
+
+        // Añadir nueva tarea
+        taskForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            
+            const taskText = taskInput.value.trim();
+            if (taskText === '') return;
+
+            // Guardar la nueva tarea en Firebase
+            database.ref('tasks').push({
+                text: taskText,
+                completed: false
+            });
+            
+            taskInput.value = '';
+            taskInput.focus();
+        });
+
+        // --- INICIALIZACIÓN ---
+        loadTasks(); // Empezar a escuchar cambios en la base de datos
+    </script>
+
+</body>
+</html>
